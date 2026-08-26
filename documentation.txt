@@ -1027,3 +1027,85 @@ PR: phase-7-dashboard → main
 ================================================================================
 END OF PHASE 7
 ================================================================================
+
+
+================================================================================
+PHASE 8 — INCIDENT REPORT GENERATOR
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 8 automates the creation of Post-Mortem Incident Reports using Jinja2
+templating.
+
+New modules created:
+
+1. templates/report_template.md.j2 — The Jinja2 Template:
+   - A markdown template that structures the diagnostic results into a clear,
+     readable post-mortem document.
+   - Includes conditional logic (`{% if %}`) to highlight critical issues
+     using GitHub-style Markdown alerts.
+
+2. engine/report_generator.py — The Generator:
+   - Loads the Jinja2 template and passes the diagnostic results from the engine.
+   - Calculates a high-level health score and aggregates statistics.
+   - Saves the rendered output to a timestamped file in the `reports/` directory.
+
+3. cloudguard.py (Updated)
+   - Added the `--report` flag to the main CLI.
+
+4. tests/test_report_generator.py — Tests:
+   - Verifies the templating logic works without needing a real GCP simulation run.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — You run:
+  python cloudguard.py --report
+
+Step 2 — `cloudguard.py` triggers the Unified Engine.
+Step 3 — After the engine completes, the results list is passed to `report_generator.py`.
+Step 4 — The Jinja2 engine interpolates the data into the Markdown template.
+Step 5 — The generated file is saved locally (e.g., `reports/incident_report_2026...md`).
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Run the CLI with the new flag:
+  python cloudguard.py --report
+
+Open the resulting file in your editor or any Markdown viewer to see a perfectly
+formatted incident report!
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Post-Mortem Automation (SRE Practices)
+  What it is: In Site Reliability Engineering (SRE), writing post-mortems after
+  an outage is critical but time-consuming. CloudGuard demonstrates how to 
+  auto-generate the scaffolding of an incident report immediately after triage,
+  saving engineers time and ensuring standardized documentation.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 8
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-8-reports
+
+Commit sequence:
+  1. feat: add templates/report_template.md.j2 -- Jinja2 markdown template
+  2. feat: add engine/report_generator.py -- Report generation logic
+  3. feat: update cloudguard.py -- Add --report flag
+  4. test: add tests/test_report_generator.py -- Template rendering tests
+  5. docs: update documentation.txt Phase 8 section
+
+PR: phase-8-reports → main
+
+================================================================================
+END OF PHASE 8
+================================================================================

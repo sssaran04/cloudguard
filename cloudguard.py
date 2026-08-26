@@ -50,6 +50,11 @@ def main():
         action="store_true",
         help="Launch the Web Dashboard (Phase 7)"
     )
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Generate a Markdown Post-Mortem Report (Phase 8)"
+    )
     args = parser.parse_args()
 
     if args.dashboard:
@@ -120,6 +125,16 @@ def main():
         print(f"           ↳ RCA: {rca}")
         
     print_separator("═")
+    
+    if args.report:
+        try:
+            from engine.report_generator import generate_report
+            report_path = generate_report(results)
+            print(f"\n\033[92m✓ Post-Mortem Report Generated:\033[0m")
+            print(f"  {report_path}\n")
+        except ImportError as e:
+            print(f"\n[!] Failed to load report generator: {e}")
+            print("  Make sure jinja2 is installed: pip install jinja2\n")
     
     if criticals or warnings:
         print("\n\033[93mIssues were found! Run with Phase 7/8 dashboard for detailed runbooks.\033[0m\n")
