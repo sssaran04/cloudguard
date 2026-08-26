@@ -1,0 +1,47 @@
+# ─── Python ───────────────────────────────────────────────────────────────────
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+
+# ─── Environment & Secrets ────────────────────────────────────────────────────
+.env
+*.env
+!.env.example          # Keep the example template in git
+service_account_key.json
+*credentials*.json
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+logs/
+*.log
+nginx_logs/
+
+# ─── Incident Reports (generated at runtime) ──────────────────────────────────
+reports/output/
+
+# ─── Docker ───────────────────────────────────────────────────────────────────
+docker/data/
+
+# ─── Testing & Coverage ───────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# ─── IDE & OS ─────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ─── Type Checking ────────────────────────────────────────────────────────────
+.mypy_cache/
