@@ -45,7 +45,28 @@ def main():
         default="all",
         help="Specific check to run, or 'all' to run everything."
     )
+    parser.add_argument(
+        "--dashboard",
+        action="store_true",
+        help="Launch the Web Dashboard (Phase 7)"
+    )
     args = parser.parse_args()
+
+    if args.dashboard:
+        print_separator("═")
+        print("  ☁️  CLOUDGUARD DASHBOARD INITIALIZING...")
+        print_separator("═")
+        print("Starting local web server on http://localhost:5000")
+        
+        # We import here so we don't crash if flask isn't installed and they just want CLI
+        try:
+            from dashboard.app import start_server
+            start_server()
+        except ImportError:
+            print("\n[!] Flask is not installed. Run: pip install flask\n")
+            sys.exit(1)
+            
+        sys.exit(0)
 
     print_separator("═")
     print("  ☁️  CLOUDGUARD INITIALIZING...")

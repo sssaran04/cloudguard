@@ -941,3 +941,89 @@ PR: phase-6-unified-engine → main
 ================================================================================
 END OF PHASE 6
 ================================================================================
+
+
+================================================================================
+PHASE 7 — THE WEB DASHBOARD
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 7 introduces a sleek, glassmorphic Web Dashboard that replaces the
+text-based CLI output from Phase 6.
+
+New modules created:
+
+1. dashboard/app.py — The Flask Backend:
+   - A lightweight web server that serves the frontend files.
+   - Exposes the `/api/diagnostics` REST endpoint, which triggers the Unified
+     Engine (`engine.core.run_all()`) and returns the results as JSON.
+
+2. dashboard/static/index.html & style.css — The UI:
+   - A modern, responsive layout built with vanilla HTML/CSS.
+   - Features a premium dark mode, glassmorphism (`backdrop-filter`), 
+     and micro-animations to create a visually striking experience.
+
+3. dashboard/static/script.js — The Frontend Logic:
+   - Fetches diagnostic data asynchronously from the Flask API.
+   - Dynamically calculates the overall System Health score.
+   - Populates the grid with result cards containing Metrics, Diagnosis, and RCA.
+
+4. cloudguard.py (Updated)
+   - Added the `--dashboard` flag to launch the Flask server instead of dumping text.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — You run:
+  python cloudguard.py --dashboard
+
+Step 2 — The Flask server starts on `localhost:5000`.
+Step 3 — You open your browser and click "Run Diagnostics".
+Step 4 — `script.js` sends an AJAX request to `/api/diagnostics`.
+Step 5 — The Unified Engine runs all 5 checks against the simulated VM.
+Step 6 — The results are returned as JSON, and the UI dynamically updates!
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Start the dashboard:
+  python cloudguard.py --dashboard
+
+Open your browser to:
+  http://localhost:5000
+
+Click the "Run Diagnostics" button and watch the system health populate!
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+API-Driven Architecture
+  What it is: In modern cloud environments, diagnostic tools rarely dump text
+  to a terminal. They expose REST or gRPC APIs so that they can be integrated
+  into larger systems (like a custom SRE portal or a Slack bot). By wrapping 
+  our engine in a Flask API, CloudGuard mimics a true cloud-native microservice.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 7
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-7-dashboard
+
+Commit sequence:
+  1. feat: add dashboard/app.py -- Flask REST API
+  2. feat: add dashboard/static/ -- HTML, CSS, and JS frontend
+  3. feat: update cloudguard.py -- Add --dashboard flag
+  4. test: add tests/test_dashboard.py -- Test API routes
+  5. docs: update documentation.txt Phase 7 section
+
+PR: phase-7-dashboard → main
+
+================================================================================
+END OF PHASE 7
+================================================================================
