@@ -30,8 +30,8 @@ import re
 import datetime
 from typing import Optional
 
-from gcp_sim import logging_client
 from checks.base import make_result, Status
+import config
 
 
 # ─── Configuration ────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ def run_check(
         dict: Standardized result from checks.base.make_result()
     """
     if client is None:
-        client = logging_client.get_client()
+        client = config.get_logging_client()
 
     # In a real GCP setup, we'd query logs from the last N minutes using a filter like:
     # filter_str = f'resource.type="gce_instance" AND logName="nginx-access"'

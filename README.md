@@ -1,128 +1,99 @@
-# CloudGuard — GCP Infrastructure Health & Troubleshooting Assistant
+# ☁️ CloudGuard
 
-> A portfolio project demonstrating GCP infrastructure monitoring, incident detection,
-> root-cause analysis, and automated reporting — running fully locally with a realistic
-> GCP simulation layer.
+> **An automated GCP Infrastructure Health & Troubleshooting Assistant**
 
----
+CloudGuard is a diagnostic engine and dashboard that simulates checking a Google Cloud Platform (GCP) Compute Engine VM for common infrastructure issues. It runs a suite of automated health checks, performs Root Cause Analysis (RCA) on any failures, and generates human-readable diagnostics to help SREs triage incidents faster.
 
-## What Is CloudGuard?
-
-CloudGuard monitors a Linux VM running Nginx (simulating a GCP Compute Engine instance),
-detects common infrastructure problems, runs rule-based root-cause analysis, and generates
-clean incident reports — all without a live GCP account.
-
-**The key architectural trick:** a `gcp_sim/` layer exposes the same method signatures and
-return shapes as the real `google-cloud-*` Python SDKs. The health-check engine never knows
-it's talking to a simulation. Swapping in real GCP credentials is a one-line config change.
+![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
+![Flask](https://img.shields.io/badge/Flask-Web%20Dashboard-lightgrey.svg)
+![Jinja2](https://img.shields.io/badge/Jinja2-Post--Mortem%20Reports-red.svg)
 
 ---
 
-## Project Phases
+## 🚀 Features
 
-| Phase | Name                         | Status      |
-|-------|------------------------------|-------------|
-| 0     | Project Setup                | ✅ Complete |
-| 1     | High CPU Detection           | 🔜 Pending  |
-| 2     | Disk Nearly Full             | 🔜 Pending  |
-| 3     | HTTP Unavailable             | 🔜 Pending  |
-| 4     | SSH Connectivity Issue       | 🔜 Pending  |
-| 5     | Application Crash Recovery   | 🔜 Pending  |
-| 6     | CloudGuard Engine Integration| 🔜 Pending  |
-| 7     | Dashboard                    | 🔜 Pending  |
-| 8     | Incident Report Generator    | 🔜 Pending  |
-| 9     | Polish & Real-GCP-Ready Layer| 🔜 Pending  |
+* **Unified Diagnostic Engine:** Dynamically loads and runs independent health check modules.
+* **Root Cause Analysis (RCA):** Doesn't just say *what* is wrong, but tells you *why* (e.g., distinguishing between a traffic spike vs. a crashed upstream application server).
+* **Web Dashboard:** A responsive, modern frontend built with Flask and Vanilla HTML/CSS/JS (dark mode, glassmorphism).
+* **Incident Report Generator:** Automates the creation of SRE post-mortem reports using Jinja2 templates.
+* **Production Ready Layer:** Includes configuration toggles and factory patterns to easily swap the simulated data layer with real `google-cloud-monitoring` and `google-cloud-logging` SDKs.
 
 ---
 
-## Quick Start
+## 🛠️ The Checks
 
-### Prerequisites
+| Check | What it looks for | RCA Capabilities |
+|---|---|---|
+| **High CPU** | Queries simulated Cloud Monitoring for CPU > 80% | Identifies Bitcoin miners, runaway Python scripts, or legitimate traffic spikes. |
+| **Disk Space** | Checks if `/dev/sda1` is > 90% full | Detects log rotation failures or large temp files. |
+| **Nginx Health** | Parses simulated Cloud Logging for HTTP 5xx errors | Differentiates between 502 (Bad Gateway) and 504 (Timeout). |
+| **SSH Auth** | Scans `/var/log/auth.log` for brute-force attempts | Identifies Distributed Botnet Attacks vs. Single IP attacks. |
+| **Service Status** | Executes `systemctl` checks inside the VM | Detects crashed critical services (`sshd`, `nginx`). |
 
-- Python 3.11+
-- Docker Desktop (for the simulated VM)
-- GitHub CLI (`gh`) — optional, for git workflow
+---
 
-### 1. Clone & Set Up Python Environment
+## 🏗️ Architecture
 
+CloudGuard is built with a modular, decoupled architecture:
+
+1. **`checks/`**: Independent modules that fetch data and return a standardized `Status` (OK, WARNING, CRITICAL).
+2. **`rca/`**: Logic that runs *only* when a check fails to determine the root cause.
+3. **`engine/`**: The core orchestrator (`core.py`) that marries checks and RCAs safely.
+4. **`gcp_sim/` vs `gcp_live/`**: The data layer. By default, `config.py` uses `gcp_sim/` to query a local Docker container (`cloudguard-vm`). Setting `USE_REAL_GCP=True` swaps this to the `gcp_live/` stubs designed for the official Google Cloud SDKs.
+
+---
+
+## 💻 How to Run It
+
+### 1. Prerequisites
+- Python 3.10+
+- Docker Desktop (must be running)
+
+### 2. Setup the Environment
+Clone the repository and start the simulated GCP VM:
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/sssaran04/cloudguard.git
 cd cloudguard
+
+# Start the simulated VM
+docker build -t cloudguard-vm -f docker/Dockerfile .
+docker run -d --name cloudguard-vm cloudguard-vm
+
+# Install dependencies
 python -m venv venv
-# Windows:
-venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
+venv\Scripts\activate  # (Windows)
 pip install -r requirements.txt
 ```
 
-### 2. Start the Simulated VM (Docker)
-
-```bash
-docker compose up -d
-```
-
-This starts a local Ubuntu + Nginx container that acts as the GCP Compute Engine VM.
-
-### 3. Run CloudGuard
-
+### 3. Run the CLI
+Run the diagnostic engine in your terminal:
 ```bash
 python cloudguard.py
 ```
 
----
-
-## Architecture Overview
-
+### 4. Run the Web Dashboard
+Launch the interactive Flask UI:
+```bash
+python cloudguard.py --dashboard
 ```
-cloudguard/
-│
-├── cloudguard.py          # Main entry point
-│
-├── gcp_sim/               # GCP Simulation Layer
-│   ├── vm_metadata.json   # Simulates: gcloud compute instances describe
-│   ├── firewall_rules.json# Simulates: gcloud compute firewall-rules list
-│   ├── monitoring_client.py  # Simulates: google-cloud-monitoring SDK
-│   └── logging_client.py     # Simulates: google-cloud-logging SDK
-│
-├── checks/                # Health check modules (one per phase)
-├── rca/                   # Root-cause analysis rules
-├── reports/               # Incident report generator
-├── dashboard/             # CLI / Web dashboard
-├── scripts/               # Bash helper scripts (systemctl, ss, df checks)
-├── docker/                # Dockerfile + compose for the simulated VM
-├── tests/                 # Unit tests
-│
-├── requirements.txt
-├── docker-compose.yml
-├── .env.example
-└── documentation.txt      # Phase-by-phase build diary (interview-ready)
+Then navigate to [http://localhost:5000](http://localhost:5000)
+
+### 5. Generate a Post-Mortem Report
+Automatically generate a Markdown incident report:
+```bash
+python cloudguard.py --report
 ```
+Check the `reports/` folder for the output!
 
 ---
 
-## Real vs Simulated
+## 🌐 Transitioning to Real GCP
 
-| Component              | Real or Simulated? | Real GCP Equivalent                        |
-|------------------------|--------------------|--------------------------------------------|
-| Linux VM + Nginx       | **Real** (Docker)  | GCP Compute Engine instance                |
-| CPU / RAM / Disk       | **Real** (psutil)  | Cloud Monitoring metrics                   |
-| System logs            | **Real** (file I/O)| Cloud Logging log entries                  |
-| VM metadata (zone etc) | **Simulated** JSON | `gcloud compute instances describe`        |
-| Firewall rules         | **Simulated** JSON | `gcloud compute firewall-rules list`       |
-| Monitoring client API  | **Simulated** class| `google-cloud-monitoring` Python SDK       |
-| Logging client API     | **Simulated** class| `google-cloud-logging` Python SDK          |
+This project is currently configured to run 100% locally to avoid GCP billing costs. However, it is architected for production.
+
+To see how CloudGuard connects to real GCP resources:
+1. Open `config.py` and set `USE_REAL_GCP = True`.
+2. Inspect `gcp_live/monitoring_client.py` and `gcp_live/logging_client.py`. These files contain the exact `google-cloud-*` SDK commands required to fetch the identical metrics from a real Compute Engine VM.
 
 ---
-
-## GCP Concepts Demonstrated
-
-- **Compute Engine**: Virtual machines in GCP — our Docker container simulates one
-- **VPC Firewall Rules**: Network-level ingress/egress rules — simulated via JSON
-- **Cloud Monitoring**: Metrics collection and alerting — simulated via psutil
-- **Cloud Logging**: Centralized log aggregation — simulated via local log files
-- **Incident Management**: Detection → RCA → Report lifecycle
-
----
-
-*See `documentation.txt` for a phase-by-phase build diary written for interview preparation.*
+*Created as a capstone project demonstrating Python, Systems Engineering, and Cloud Architecture skills.*

@@ -29,8 +29,8 @@ INTERVIEW TALKING POINT:
 import psutil
 from typing import Optional
 
-from gcp_sim import monitoring_client
 from checks.base import make_result, Status
+import config
 
 
 # ─── Configuration ────────────────────────────────────────────────────────────
@@ -112,7 +112,7 @@ def run_check(
     # In production use, get_client() returns the SimulatedMonitoringClient.
     # REAL GCP SWAP POINT: get_client() would return a real monitoring_v3 client.
     if client is None:
-        client = monitoring_client.get_client()
+        client = config.get_monitoring_client()
 
     # ── Step 2: Query CPU usage ────────────────────────────────────────────────
     # This call looks identical to what you'd make against the real Cloud Monitoring SDK.

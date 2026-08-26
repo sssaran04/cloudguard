@@ -36,8 +36,8 @@ import sys
 import psutil
 from typing import Optional
 
-from gcp_sim import monitoring_client
 from checks.base import make_result, Status
+import config
 
 
 # ─── Configuration ────────────────────────────────────────────────────────────
@@ -256,7 +256,7 @@ def run_check(
     # ── Step 2: Get the monitoring client ─────────────────────────────────────
     # REAL GCP SWAP POINT: get_client() would return a real monitoring_v3 client.
     if client is None:
-        client = monitoring_client.get_client()
+        client = config.get_monitoring_client()
 
     # ── Step 3: Query disk usage ───────────────────────────────────────────────
     try:

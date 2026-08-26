@@ -54,14 +54,18 @@ def _rule_nginx_ok(check_result: dict) -> dict | None:
     return None
 
 
-def _get_dominant_error_code(check_result: dict, min_count: int = 1) -> int | None:
-    """Helper: Return the most frequent 5xx error code if it meets the minimum count."""
+def _get_dominant_error_code(check_result: dict, min_count: int = 1, server_errors_only: bool = True) -> int | None:
+    """Helper: Return the most frequent error code if it meets the minimum count."""
     top_errors = check_result.get("details", {}).get("top_error_codes", [])
-    # Only consider 5xx errors for these rules
-    server_errors = [e for e in top_errors if e["code"] >= 500]
-    if not server_errors:
+    
+    if server_errors_only:
+        errors = [e for e in top_errors if e["code"] >= 500]
+    else:
+        errors = [e for e in top_errors]
+        
+    if not errors:
         return None
-    top = server_errors[0]
+    top = errors[0]
     if top["count"] >= min_count:
         return top["code"]
     return None
@@ -153,7 +157,7 @@ def _rule_forbidden_or_unauthorized(check_result: dict) -> dict | None:
     # This rule triggers if the overall check failed (maybe 4xx were factored in,
     # or it's a general health warning) and 403/401 is dominant.
     # Our check focuses on 5xx for status, but we'll include this for completeness if we expand it.
-    code = _get_dominant_error_code(check_result)
+    code = _get_dominant_error_code(check_result, server_errors_only=False)
     if code not in (401, 403):
         return None
 

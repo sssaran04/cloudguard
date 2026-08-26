@@ -8,7 +8,7 @@ import os
 import sys
 import pytest
 import subprocess
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,35 +24,51 @@ class MockCompletedProcess:
         self.stderr = stderr
 
 
-@patch("checks.service_health_check.run_on_vm")
 class TestServiceCheck:
-    def test_check_service_running_active(self, mock_run):
-        mock_run.return_value = MockCompletedProcess(0, "active\n")
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_check_service_running_active(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        mock_executor.run_on_vm.return_value = MockCompletedProcess(0, "active\n")
+        
         is_running, state = _check_service_running("nginx")
         assert is_running is True
         assert state == "active"
-        mock_run.assert_called_with(["systemctl", "is-active", "nginx"])
+        mock_executor.run_on_vm.assert_called_with(["systemctl", "is-active", "nginx"])
 
-    def test_check_service_running_failed(self, mock_run):
-        mock_run.return_value = MockCompletedProcess(3, "failed\n")
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_check_service_running_failed(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        mock_executor.run_on_vm.return_value = MockCompletedProcess(3, "failed\n")
+        
         is_running, state = _check_service_running("nginx")
         assert is_running is False
         assert state == "failed"
 
-    def test_check_port_listening_yes(self, mock_run):
-        mock_run.return_value = MockCompletedProcess(0, "tcp   LISTEN 0 511 0.0.0.0:80 0.0.0.0:*")
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_check_port_listening_yes(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        mock_executor.run_on_vm.return_value = MockCompletedProcess(0, "LISTEN 0 128 0.0.0.0:80 0.0.0.0:*\n")
+        
         is_listening = _check_port_listening(80)
         assert is_listening is True
 
-    def test_check_port_listening_no(self, mock_run):
-        mock_run.return_value = MockCompletedProcess(1, "")
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_check_port_listening_no(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        mock_executor.run_on_vm.return_value = MockCompletedProcess(1, "")
+        
         is_listening = _check_port_listening(80)
         assert is_listening is False
 
-    def test_run_check_all_ok(self, mock_run):
-        # We need to mock the returns for two services (nginx, sshd) 
-        # Each service does 2 calls (systemctl, ss)
-        # So 4 calls total.
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_run_check_all_ok(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        
         def side_effect(cmd, **kwargs):
             if cmd[0] == "systemctl":
                 return MockCompletedProcess(0, "active\n")
@@ -60,14 +76,18 @@ class TestServiceCheck:
                 return MockCompletedProcess(0, "listening...")
             return MockCompletedProcess(1, "")
             
-        mock_run.side_effect = side_effect
+        mock_executor.run_on_vm.side_effect = side_effect
         
         result = run_check()
         assert result["status"] == Status.OK
         assert result["value"] == 100
         assert len(result["details"]["failed_services"]) == 0
 
-    def test_run_check_service_stopped(self, mock_run):
+    @patch('checks.service_health_check.config.get_vm_executor')
+    def test_run_check_service_stopped(self, mock_get_executor):
+        mock_executor = MagicMock()
+        mock_get_executor.return_value = mock_executor
+        
         def side_effect(cmd, **kwargs):
             if cmd[0] == "systemctl" and "nginx" in cmd:
                 return MockCompletedProcess(3, "inactive\n")
@@ -79,7 +99,7 @@ class TestServiceCheck:
                 return MockCompletedProcess(0, "listening...")
             return MockCompletedProcess(1, "")
             
-        mock_run.side_effect = side_effect
+        mock_executor.run_on_vm.side_effect = side_effect
         
         result = run_check()
         assert result["status"] == Status.CRITICAL

@@ -21,8 +21,8 @@ REAL GCP EQUIVALENT:
 
 import re
 from collections import Counter
-from gcp_sim import logging_client
 from checks.base import make_result, Status
+import config
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 DEFAULT_SSH_WARNING  = 5    # 5 failures -> WARNING
@@ -68,7 +68,7 @@ def run_check(
     Run the SSH Authentication Failures health check.
     """
     if client is None:
-        client = logging_client.get_client()
+        client = config.get_logging_client()
 
     try:
         # We read up to 1000 recent lines from auth.log

@@ -19,7 +19,7 @@ REAL GCP EQUIVALENT:
     crashed or just isn't listening on the right port.
 """
 
-from gcp_sim.vm_executor import run_on_vm
+import config
 from checks.base import make_result, Status
 
 # The services we consider critical for this web server VM
@@ -34,7 +34,8 @@ def _check_service_running(service_name: str) -> tuple[bool, str]:
     Returns (is_running, state_string).
     """
     # Run: systemctl is-active <service>
-    res = run_on_vm(["systemctl", "is-active", service_name])
+    executor = config.get_vm_executor()
+    res = executor.run_on_vm(["systemctl", "is-active", service_name])
     
     # stdout is typically "active\n" or "inactive\n" or "failed\n"
     state = res.stdout.strip()
@@ -55,7 +56,8 @@ def _check_port_listening(port: int) -> bool:
     """
     # Run: ss -tuln | grep ':<port> '
     # Since we can't reliably pipe in vm_executor without bash -c, we'll do it cleanly:
-    res = run_on_vm(["bash", "-c", f"ss -tuln | grep ':{port} '"])
+    executor = config.get_vm_executor()
+    res = executor.run_on_vm(["bash", "-c", f"ss -tuln | grep ':{port} '"])
     
     # If grep finds something, it returns 0.
     return res.returncode == 0

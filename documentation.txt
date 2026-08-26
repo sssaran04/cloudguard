@@ -1109,3 +1109,69 @@ PR: phase-8-reports → main
 ================================================================================
 END OF PHASE 8
 ================================================================================
+
+
+================================================================================
+PHASE 9 — FINAL POLISH & REAL-GCP-READY LAYER
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 9 prepares the project for your portfolio by decoupling the logic from
+the local simulation and proving how it integrates with production GCP environments.
+
+New modules created:
+
+1. config.py — The Configuration Hub:
+   - Exposes a `USE_REAL_GCP` toggle.
+   - Contains factory methods (`get_monitoring_client`, `get_logging_client`,
+     `get_vm_executor`) that dynamically route traffic to either `gcp_sim/` or `gcp_live/`.
+
+2. gcp_live/ — The Production Stubs:
+   - Contains `monitoring_client.py`, `logging_client.py`, and `vm_executor.py`.
+   - These files contain the exact Python code (using `google-cloud-monitoring` 
+     and `google-cloud-logging`) required to fetch metrics from actual GCP resources.
+   - While they raise a `NotImplementedError` locally (to save on GCP billing),
+     they demonstrate clear knowledge of production SDK usage to interviewers.
+
+3. README.md — The Project Pitch:
+   - A beautifully formatted Markdown file explaining the project's purpose,
+     architecture, and how to run it.
+
+4. checks/* — Architecture Updates:
+   - Modified all check modules to use `config.get_*_client()` instead of 
+     hardcoding imports from `gcp_sim`.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+When `cloudguard.py` is run:
+1. `engine/core.py` imports a check (e.g., `cpu_check`).
+2. `cpu_check` asks `config.py` for a monitoring client.
+3. `config.py` checks the `.env` (or default variable) for `USE_REAL_GCP`.
+4. If False, it returns the `gcp_sim` client (talking to Docker).
+5. If True, it returns the `gcp_live` client (talking to Google Cloud APIs).
+
+This is a classic implementation of the Factory Pattern and Dependency Injection.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 9
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-9-polish
+
+Commit sequence:
+  1. feat: add config.py and USE_REAL_GCP toggle
+  2. feat: add gcp_live/ stubs for real GCP SDK integration
+  3. refactor: update all checks to use config routing
+  4. docs: write comprehensive README.md
+  5. docs: update documentation.txt Phase 9 section
+
+PR: phase-9-polish → main
+
+================================================================================
+END OF PHASE 9 — PROJECT COMPLETE
+================================================================================
