@@ -757,3 +757,99 @@ PR: phase-4-ssh-auth → main
 ================================================================================
 END OF PHASE 4
 ================================================================================
+
+
+================================================================================
+PHASE 5 — SYSTEM SERVICE HEALTH CHECK (NGINX & SSH)
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 5 adds a check that verifies whether core system services (Nginx, SSH) 
+are actually running and listening on their expected ports.
+
+New modules created:
+
+1. checks/service_health_check.py — The Service Health check:
+   - Queries systemd status (`systemctl is-active`)
+   - Queries open ports (`ss -tuln`)
+   - Returns a percentage-based health score (0%, 50%, 100%)
+
+2. rca/service_health_rca.py — Root Cause Analysis for services:
+   - Identifies if a service is stopped entirely (crashed)
+   - Identifies if a service is "running" but not listening (config error)
+   - Recommends appropriate troubleshooting commands (`journalctl`)
+
+3. checks/run_service_check.py — Standalone runner for the check
+
+4. gcp_sim/vm_executor.py — VM Executor Abstraction:
+   - Routes shell commands to the local Docker container (`docker exec`)
+   - Intercepts and translates commands (like `systemctl`) to work seamlessly
+     in our simulated environment without needing a full systemd VM.
+
+5. tests/test_service_check.py — Tests using mocked shell commands.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — Run the check:
+  python checks/run_service_check.py
+
+Step 2 — service_health_check.run_check() calls:
+  gcp_sim.vm_executor.run_on_vm(["systemctl", "is-active", "nginx"])
+  → `vm_executor` translates this and runs it inside the Docker container.
+  
+  gcp_sim.vm_executor.run_on_vm(["bash", "-c", "ss -tuln | grep :80"])
+  → Checks if the container actually has a process listening on port 80.
+
+Step 3 — rca_service.analyze() evaluates the failures:
+  Rule 1: Stopped completely → "Crashed or stopped, check journalctl"
+  Rule 2: Running but not listening → "Configuration error, port stolen"
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Run the check directly:
+  python checks/run_service_check.py
+
+Note: Because our local Docker container is optimized for the web server, 
+`sshd` is deliberately NOT running. This allows you to immediately demo the
+CRITICAL state and show the interviewer how CloudGuard detects crashed services
+and provides specific remediation steps (`systemctl restart sshd`).
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Cloud Monitoring Agent / Process Metrics
+  What it is: On GCP, the Ops Agent reports `agent.googleapis.com/processes/count_by_state`.
+  Our check simulates interpreting this data or running diagnostic scripts to verify it.
+
+Load Balancer Health Check Correlation
+  What it is: If a load balancer says a backend is unhealthy, the first step is
+  checking if the service is running and bound to the port. This script automates
+  that exact initial triage.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 5
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-5-service-health
+
+Commit sequence:
+  1. feat: add gcp_sim/vm_executor.py -- Abstract command execution
+  2. feat: add checks/service_health_check.py -- Service status check
+  3. feat: add rca/service_health_rca.py -- RCA rules for service crashes
+  4. feat: add checks/run_service_check.py -- Standalone runner
+  5. test: add tests for service health check using mocks
+  6. docs: update documentation.txt Phase 5 section
+
+PR: phase-5-service-health → main
+
+================================================================================
+END OF PHASE 5
+================================================================================
