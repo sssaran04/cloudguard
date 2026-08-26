@@ -553,3 +553,107 @@ Review: confirm check runs, thresholds work, tests pass
 ================================================================================
 END OF PHASE 2
 ================================================================================
+
+
+================================================================================
+PHASE 3 — NGINX ERROR LOG CHECK
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 3 adds the third health check: detecting HTTP 5xx errors in Nginx logs.
+
+New modules created:
+
+1. checks/nginx_check.py — The Log-based health check:
+   - Queries the sim logging client for recent Nginx access logs
+   - Uses regex to extract the HTTP status code
+   - Calculates the error rate (5xx requests / total requests)
+   - Returns the standard base.py result dict
+
+2. rca/nginx_rca.py — Root Cause Analysis for Nginx errors:
+   - Identifies the dominant 5xx error code (e.g., 502, 500, 503)
+   - Provides specific runbook commands for each type
+   - E.g., 502 = check upstream app, 503 = check load limits
+
+3. checks/run_nginx_check.py — Standalone runner for the check
+
+4. scripts/generate_traffic.py — Helper script to generate fake HTTP 
+   traffic against the local Docker container to simulate errors
+
+5. tests/test_nginx_check.py — Tests using a MockLoggingClient
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — Run the check:
+  python checks/run_nginx_check.py
+
+Step 2 — nginx_check.run_check() calls:
+  logging_client.list_entries(log_name="nginx_access")
+  → Hits our SimulatedLoggingClient
+  → Reads the local docker/nginx_logs/access.log (just like GCP's Ops Agent)
+  → Returns a list of Cloud Logging LogEntry-shaped dicts
+
+Step 3 — Log Parsing:
+  Uses regex to find the HTTP status code in each log line.
+  Calculates the error_rate = (5xx_count / total_count) * 100
+
+Step 4 — rca_nginx.analyze() runs rule-based analysis:
+  Rule 1: Disk is OK → "no issue"
+  Rule 2: 502 or 504 dominant → "Upstream app crash/timeout"
+  Rule 3: 500 dominant → "Internal application error"
+  Rule 4: 503 dominant → "Service overloaded or maintenance"
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+First, generate some fake errors in the access log:
+  python scripts/generate_traffic.py --errors
+
+Then run the check to see the diagnosis:
+  python checks/run_nginx_check.py
+
+You will see it detect the 502 Bad Gateway errors (because the demo Nginx
+config proxies /api to a dead port).
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Cloud Logging — Log-based Metrics
+  What it is: In GCP, you don't typically run a cron job to parse logs.
+  You create a Log-based Metric (e.g., counting all logs where status>=500).
+  This script simulates evaluating that metric.
+
+Cloud Load Balancing Health Checks
+  What it is: If a GCP Load Balancer returns 502, it means the backend
+  instances (VMs) are failing health checks. Our RCA module points this out.
+
+Ops Agent Log Collection
+  What it is: GCP VMs don't send logs to Cloud Logging by magic; the Ops
+  Agent tails /var/log/nginx/access.log and streams it. Our sim client
+  doing exactly this proves you understand the underlying mechanism.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 3
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-3-nginx-logs
+
+Commit sequence:
+  1. feat: add checks/nginx_check.py -- Log parsing for 5xx errors
+  2. feat: add rca/nginx_rca.py -- Root cause analysis for HTTP status codes
+  3. feat: add checks/run_nginx_check.py and traffic generator
+  4. test: add tests for nginx_check using MockLoggingClient
+  5. docs: update documentation.txt Phase 3 section
+
+PR: phase-3-nginx-logs → main
+
+================================================================================
+END OF PHASE 3
+================================================================================
