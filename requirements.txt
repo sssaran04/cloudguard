@@ -1,0 +1,40 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CloudGuard — Python Dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# Install with:  pip install -r requirements.txt
+#
+# These are the REAL libraries we use locally. The gcp_sim/ layer uses these
+# instead of the real GCP SDKs. If USE_REAL_GCP=true were implemented,
+# you'd add the google-cloud-* packages below.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Core Utilities ─────────────────────────────────────────────────────────────
+psutil==5.9.8          # System metrics (CPU, RAM, disk, network) — backs the SimulatedMonitoringClient
+python-dotenv==1.0.1   # Loads .env config file — used by all phases for thresholds and flags
+
+# ── Web Dashboard (Phase 7) ────────────────────────────────────────────────────
+flask==3.0.3           # Lightweight web framework — optional dashboard server
+
+# ── Report Generation (Phase 8) ───────────────────────────────────────────────
+jinja2==3.1.4          # Templating engine — generates formatted incident reports
+                       # (Flask already depends on this, listing explicitly for clarity)
+
+# ── Testing ────────────────────────────────────────────────────────────────────
+pytest==8.2.2          # Test runner
+pytest-cov==5.0.0      # Coverage reporting
+
+# ── Code Quality ───────────────────────────────────────────────────────────────
+# Uncomment if you want linting/formatting tools:
+# black==24.4.2
+# flake8==7.0.0
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REAL GCP SDK (NOT USED — for reference only)
+# ─────────────────────────────────────────────────────────────────────────────
+# Uncomment these when USE_REAL_GCP=true is implemented (Phase 9):
+#
+# google-cloud-monitoring==2.21.0   # Real Cloud Monitoring SDK
+# google-cloud-logging==3.10.0      # Real Cloud Logging SDK
+# google-cloud-compute==1.18.0      # Real Compute Engine SDK (VM metadata, firewall rules)
+# google-auth==2.29.0               # GCP authentication
