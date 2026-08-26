@@ -1,0 +1,82 @@
+{
+  "_comment": "SIMULATION — This file mimics the response from: gcloud compute firewall-rules list --format=json",
+  "_real_gcp_equivalent": "In a real deployment, this data comes from the GCP Compute Engine Firewall API. The real SDK call would be: compute_client.firewalls().list(project='your-project').execute(). The structure here intentionally matches the real API response so the health-check code that reads it does not need to change when real GCP is wired in.",
+
+  "firewall_rules": [
+    {
+      "name": "allow-http",
+      "description": "Allow inbound HTTP traffic on port 80",
+      "direction": "INGRESS",
+      "priority": 1000,
+      "network": "projects/cloudguard-demo/global/networks/default",
+      "allowed": [
+        {
+          "IPProtocol": "tcp",
+          "ports": ["80"]
+        }
+      ],
+      "sourceRanges": ["0.0.0.0/0"],
+      "targetTags": ["http-server"],
+      "disabled": false,
+      "logConfig": {
+        "enable": false
+      }
+    },
+    {
+      "name": "allow-https",
+      "description": "Allow inbound HTTPS traffic on port 443",
+      "direction": "INGRESS",
+      "priority": 1000,
+      "network": "projects/cloudguard-demo/global/networks/default",
+      "allowed": [
+        {
+          "IPProtocol": "tcp",
+          "ports": ["443"]
+        }
+      ],
+      "sourceRanges": ["0.0.0.0/0"],
+      "targetTags": ["https-server"],
+      "disabled": false,
+      "logConfig": {
+        "enable": false
+      }
+    },
+    {
+      "name": "allow-ssh",
+      "description": "Allow inbound SSH traffic on port 22",
+      "direction": "INGRESS",
+      "priority": 1000,
+      "network": "projects/cloudguard-demo/global/networks/default",
+      "allowed": [
+        {
+          "IPProtocol": "tcp",
+          "ports": ["22"]
+        }
+      ],
+      "sourceRanges": ["35.235.240.0/20"],
+      "targetTags": ["http-server", "https-server"],
+      "disabled": false,
+      "logConfig": {
+        "enable": true
+      }
+    },
+    {
+      "name": "deny-all-ingress",
+      "description": "Implicit deny rule — lowest priority, blocks everything not explicitly allowed",
+      "direction": "INGRESS",
+      "priority": 65534,
+      "network": "projects/cloudguard-demo/global/networks/default",
+      "denied": [
+        {
+          "IPProtocol": "all"
+        }
+      ],
+      "sourceRanges": ["0.0.0.0/0"],
+      "targetTags": [],
+      "disabled": false,
+      "logConfig": {
+        "enable": false
+      }
+    }
+  ]
+}

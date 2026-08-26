@@ -1,0 +1,67 @@
+{
+  "_comment": "SIMULATION — This file mimics the response from: gcloud compute instances describe web-server-01 --zone=us-central1-a",
+  "_real_gcp_equivalent": "In a real deployment, this data would come from the GCP Compute Engine API via the google-cloud-compute Python SDK or the gcloud CLI. The field names and structure here deliberately match what that API returns so swapping in a real SDK call requires only changing how this data is fetched, not how the rest of the code uses it.",
+
+  "name": "web-server-01",
+  "id": "1234567890123456789",
+  "status": "RUNNING",
+  "zone": "projects/cloudguard-demo/zones/us-central1-a",
+  "machineType": "projects/cloudguard-demo/machineTypes/e2-medium",
+
+  "networkInterfaces": [
+    {
+      "name": "nic0",
+      "network": "projects/cloudguard-demo/global/networks/default",
+      "subnetwork": "projects/cloudguard-demo/regions/us-central1/subnetworks/default",
+      "networkIP": "10.128.0.2",
+      "accessConfigs": [
+        {
+          "name": "External NAT",
+          "type": "ONE_TO_ONE_NAT",
+          "natIP": "34.123.45.67"
+        }
+      ]
+    }
+  ],
+
+  "disks": [
+    {
+      "source": "projects/cloudguard-demo/zones/us-central1-a/disks/web-server-01",
+      "boot": true,
+      "deviceName": "web-server-01",
+      "diskSizeGb": "50"
+    }
+  ],
+
+  "tags": {
+    "items": ["http-server", "https-server"],
+    "fingerprint": "abc123def456"
+  },
+
+  "labels": {
+    "env": "demo",
+    "project": "cloudguard",
+    "team": "platform"
+  },
+
+  "metadata": {
+    "items": [
+      {
+        "key": "startup-script",
+        "value": "#!/bin/bash\napt-get update\napt-get install -y nginx\nsystemctl start nginx"
+      }
+    ]
+  },
+
+  "serviceAccounts": [
+    {
+      "email": "cloudguard-sa@cloudguard-demo.iam.gserviceaccount.com",
+      "scopes": [
+        "https://www.googleapis.com/auth/cloud-platform"
+      ]
+    }
+  ],
+
+  "creationTimestamp": "2024-01-15T09:00:00.000Z",
+  "lastStartTimestamp": "2024-01-15T09:00:30.000Z"
+}
