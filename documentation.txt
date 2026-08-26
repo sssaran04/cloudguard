@@ -853,3 +853,91 @@ PR: phase-5-service-health → main
 ================================================================================
 END OF PHASE 5
 ================================================================================
+
+
+================================================================================
+PHASE 6 — THE UNIFIED ENGINE
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 6 ties all the individual health checks and RCA modules together into a
+single, unified execution engine.
+
+New modules created:
+
+1. engine/core.py — The Core Engine:
+   - Maintains a central registry of all available checks and their RCAs.
+   - Provides a `run_all()` function that sequentially executes each check.
+   - Safely catches exceptions so a single broken check doesn't crash the tool.
+   - Returns a structured list of results tying the check outputs to their RCAs.
+
+2. cloudguard.py — The Main Entry Point:
+   - Replaces the placeholder file from Phase 0.
+   - Uses argparse to allow running specific checks (`--check cpu`) or everything.
+   - Prints a clean, color-coded diagnostic summary of the entire system state.
+
+3. tests/test_engine.py — Engine Tests:
+   - Verifies the registry logic and error-handling capabilities.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — You run:
+  python cloudguard.py
+
+Step 2 — `cloudguard.py` calls `engine.core.run_all()`:
+  The engine iterates through `_REGISTRY`.
+  For each check (e.g., CPU, Disk, Nginx, SSH, Services):
+    1. It calls `check.run_check()`.
+    2. It passes that result to `rca.analyze()`.
+    3. It appends the combined data to a results list.
+
+Step 3 — `cloudguard.py` processes the results:
+  It filters the results into OK, WARNING, and CRITICAL buckets.
+  It prints a quick summary so you can see the whole system at a glance.
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Just run the main script! It will now automatically evaluate CPU, Disk, Nginx, 
+SSH, and Service Health all at once.
+
+  python cloudguard.py
+
+To run a specific check only:
+  python cloudguard.py --check disk
+  python cloudguard.py --check nginx
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Automated Incident Response (Orchestration)
+  What it is: In GCP, individual alerts are great, but when an incident occurs, 
+  on-call engineers often have to manually stitch together data from Monitoring,
+  Logging, and the VM itself. This engine simulates a Cloud Function or Cloud Run
+  service that is triggered by an alert, automatically gathers all diagnostic
+  data, and prepares a summary *before* the engineer even opens their laptop.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 6
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-6-unified-engine
+
+Commit sequence:
+  1. feat: add engine/core.py -- Unified execution engine and registry
+  2. feat: overwrite cloudguard.py -- Main CLI entry point
+  3. test: add tests/test_engine.py -- Engine unit tests
+  4. docs: update documentation.txt Phase 6 section
+
+PR: phase-6-unified-engine → main
+
+================================================================================
+END OF PHASE 6
+================================================================================
