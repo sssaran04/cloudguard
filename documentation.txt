@@ -1,0 +1,251 @@
+================================================================================
+CLOUDGUARD — GCP Infrastructure Health & Troubleshooting Assistant
+Build Diary & Interview Preparation Guide
+================================================================================
+
+This file is updated at the end of every phase.
+Read it before an interview to speak confidently about what was built,
+how it works, and what GCP concepts it demonstrates — without needing
+to re-read the code.
+
+================================================================================
+PHASE 0 — PROJECT SETUP
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 0 is the foundation. No health checks run yet, but the entire project
+skeleton is in place:
+
+1. Folder structure — every future phase knows exactly where to put its code
+2. Docker-based "VM" — a local Ubuntu + Nginx container that acts as our
+   simulated GCP Compute Engine instance
+3. GCP Simulation Layer (gcp_sim/) — four files that fake GCP SDK responses:
+   - vm_metadata.json      (fake VM descriptor)
+   - firewall_rules.json   (fake VPC firewall rules)
+   - monitoring_client.py  (fake Cloud Monitoring SDK)
+   - logging_client.py     (fake Cloud Logging SDK)
+4. Python virtual environment with all dependencies
+5. Test suite (5+ tests) that verify the sim layer works
+6. Git repo with proper .gitignore
+7. README.md and .env.example
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS
+──────────────────────────────────────────────────────────────────────────────
+
+The key insight of this entire project lives in Phase 0: the "Adapter Pattern."
+
+Instead of calling real GCP APIs (which require a paid account), we created
+a gcp_sim/ layer that wears the same interface as the real GCP Python SDKs.
+When the health-check code in later phases calls:
+
+    client = monitoring_client.get_client()
+    cpu = client.get_cpu_usage()
+
+...it has no idea whether it's talking to a real GCP Cloud Monitoring endpoint
+or to a local psutil call. Only the gcp_sim/ module knows the difference.
+
+This design means:
+  → The health checks are written correctly (they look like real GCP code)
+  → The whole thing runs locally for free (no GCP account needed)
+  → Swapping in real GCP later is a one-file change in gcp_sim/
+
+The Docker container acts as the "VM": it runs real Linux, real Nginx,
+and real log files — so the OS-level checks (CPU, ports, service status)
+are genuinely interacting with a real system, just containerized.
+
+──────────────────────────────────────────────────────────────────────────────
+TOOLS & TECHNOLOGIES — AND WHY WE CHOSE THEM
+──────────────────────────────────────────────────────────────────────────────
+
+Python 3.11
+  → Industry standard for automation and cloud tooling. The real GCP SDKs
+    are Python-first. Our simulation layer speaks the same Python types.
+
+psutil (Python library)
+  → Reads CPU, memory, disk, and network stats from the local OS.
+    The real Google Cloud Monitoring agent does the same thing on a GCP VM —
+    it reads OS metrics and forwards them to Cloud Monitoring. psutil is
+    our local stand-in for that agent.
+
+Docker Desktop
+  → Gives us a real Linux environment (Ubuntu 22.04) on Windows without
+    needing a real VM or a GCP account. The container has a real process
+    tree, real systemctl, and real Nginx logs — everything the health checks
+    need to interact with. It's the closest we can get to a GCP VM locally.
+
+python-dotenv
+  → Loads config from a .env file. This is where the USE_REAL_GCP flag lives.
+    Keeps secrets and config out of source code — standard industry practice.
+
+pytest
+  → Test runner. Phase 0 tests verify the simulation layer returns correctly
+    shaped data. Each later phase adds tests for its own check module.
+
+Flask (installed, used in Phase 7)
+  → Lightweight Python web framework. Will power the web dashboard.
+    We install it now so it's ready when Phase 7 arrives.
+
+Jinja2 (installed, used in Phase 8)
+  → Templating engine for generating the incident reports. Flask already
+    depends on it, but we call it out explicitly so the intent is clear.
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED — PLAIN LANGUAGE EXPLANATIONS
+──────────────────────────────────────────────────────────────────────────────
+
+Compute Engine (GCP's VM service)
+  What it is: Compute Engine is Google's Infrastructure-as-a-Service product.
+  You ask GCP to give you a virtual machine with a specific OS and size, and
+  GCP runs it in one of their data centers. You SSH in and configure it just
+  like a physical server.
+  What we simulate: The Docker container is our "Compute Engine VM." It runs
+  Ubuntu 22.04 and Nginx, just like a real VM would. Our vm_metadata.json
+  mimics what you'd get back if you ran:
+    gcloud compute instances describe web-server-01
+
+Cloud Monitoring (GCP's metrics & alerting service)
+  What it is: Cloud Monitoring collects metrics (CPU, memory, disk, network)
+  from your GCP resources and lets you set up alerts when thresholds are
+  crossed. On a VM, a small agent called the "Ops Agent" runs inside the VM
+  and ships metrics to Cloud Monitoring.
+  What we simulate: monitoring_client.py reads the same metrics via psutil
+  (the local equivalent of the Ops Agent) and returns them in the same
+  TimeSeries format the real Cloud Monitoring SDK returns.
+
+Cloud Logging (GCP's centralized log service)
+  What it is: Cloud Logging collects logs from all your GCP resources in one
+  place. The Ops Agent on a VM reads log files (like /var/log/nginx/access.log)
+  and forwards them to Cloud Logging in real time.
+  What we simulate: logging_client.py reads the same local log files directly
+  and returns entries in the same LogEntry format the real Cloud Logging SDK
+  returns. The log file paths are identical to what a real VM would use.
+
+VPC Firewall Rules (GCP's network security layer)
+  What it is: GCP's Virtual Private Cloud (VPC) lets you control which network
+  traffic can reach your VMs. Firewall rules define what ports, protocols, and
+  source IP ranges are allowed. Without an "allow-http" rule, for example, no
+  one can reach your web server on port 80 even if Nginx is running perfectly.
+  What we simulate: firewall_rules.json contains the same JSON structure that
+  `gcloud compute firewall-rules list --format=json` returns. The Phase 3
+  health check reads this file via a function shaped like a real GCP API call.
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT'S REAL vs WHAT'S SIMULATED — THE HONEST MAP
+──────────────────────────────────────────────────────────────────────────────
+
+REAL (runs on actual hardware/OS):
+  ✓ Docker container — real Linux (Ubuntu 22.04) kernel
+  ✓ Nginx web server — real process, real HTTP responses
+  ✓ CPU / RAM / Disk metrics — psutil reads from the actual OS
+  ✓ Port checks — ss/netstat queries the real kernel socket table
+  ✓ Log files — real Nginx access.log and error.log on disk
+  ✓ Service status — systemctl queries the real init system inside Docker
+
+SIMULATED (local files/code mimicking GCP API responses):
+  ✗ VM metadata (zone, machine type, instance ID) — from vm_metadata.json
+      Real equivalent: google-cloud-compute Python SDK
+      Real command:    gcloud compute instances describe web-server-01
+  ✗ Firewall rules — from firewall_rules.json
+      Real equivalent: google-cloud-compute Firewalls API
+      Real command:    gcloud compute firewall-rules list --format=json
+  ✗ Cloud Monitoring client — monitoring_client.py (psutil-backed)
+      Real equivalent: google-cloud-monitoring Python SDK
+      Real library:    from google.cloud import monitoring_v3
+  ✗ Cloud Logging client — logging_client.py (file-backed)
+      Real equivalent: google-cloud-logging Python SDK
+      Real library:    from google.cloud import logging as gcp_logging
+
+──────────────────────────────────────────────────────────────────────────────
+PROJECT FOLDER STRUCTURE (after Phase 0)
+──────────────────────────────────────────────────────────────────────────────
+
+cloudguard/
+│
+├── cloudguard.py              Main entry point (Phase 0: scaffold)
+├── requirements.txt           Python dependencies
+├── docker-compose.yml         Defines the simulated VM container
+├── .env.example               Config template (USE_REAL_GCP flag lives here)
+├── .gitignore                 Excludes venv, logs, secrets, __pycache__
+├── README.md                  Project overview and quick start
+├── documentation.txt          This file — phase-by-phase build diary
+│
+├── gcp_sim/                   GCP Simulation Layer
+│   ├── __init__.py
+│   ├── vm_metadata.json       Simulates: gcloud compute instances describe
+│   ├── firewall_rules.json    Simulates: gcloud compute firewall-rules list
+│   ├── monitoring_client.py   Simulates: google-cloud-monitoring SDK
+│   └── logging_client.py      Simulates: google-cloud-logging SDK
+│
+├── checks/                    Health check modules (Phases 1-5)
+│   └── __init__.py
+│
+├── rca/                       Root cause analysis rules (Phases 1-5)
+│   └── __init__.py
+│
+├── reports/                   Incident report generator (Phase 8)
+│   ├── __init__.py
+│   └── output/                Runtime reports (git-ignored)
+│
+├── dashboard/                 CLI + web dashboard (Phase 7)
+│   └── __init__.py
+│
+├── docker/                    Container definition for the simulated VM
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── html/index.html        Demo web page served by Nginx
+│   └── nginx_logs/            Volume mount — Nginx writes logs here
+│
+├── scripts/                   Bash helper scripts (run inside the container)
+│   ├── check_nginx_status.sh  Checks if Nginx is running (systemctl)
+│   ├── check_ports.sh         Checks if a port is listening (ss/netstat)
+│   └── break_things.sh        Demo script — intentionally breaks the VM
+│
+└── tests/                     Unit tests
+    ├── __init__.py
+    └── test_gcp_sim.py        Phase 0 smoke tests for the sim layer
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 0
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: main (Phase 0 commits go directly to main as the initial setup)
+
+Commit sequence:
+  1. chore: git init, .gitignore, README skeleton
+  2. feat: scaffold gcp_sim — vm_metadata.json, firewall_rules.json
+  3. feat: add SimulatedMonitoringClient (monitoring_client.py)
+  4. feat: add SimulatedLoggingClient (logging_client.py)
+  5. feat: add Docker VM — Dockerfile, nginx.conf, docker-compose.yml
+  6. feat: add Python venv, requirements.txt, cloudguard.py entrypoint
+  7. test: add Phase 0 smoke tests for gcp_sim layer
+  8. docs: add documentation.txt Phase 0 section
+
+Next phase: git checkout -b phase-1-high-cpu
+
+──────────────────────────────────────────────────────────────────────────────
+ASSUMPTION LOG
+──────────────────────────────────────────────────────────────────────────────
+
+• Docker chosen over WSL2: Docker gives a cleaner, more reproducible demo.
+  A Docker container is closer to a real GCP VM conceptually (isolated
+  filesystem, separate process namespace) and works identically on any OS.
+  WSL2 would mix your laptop's filesystem with the "VM" and is harder to
+  demo cleanly.
+
+• Port 8080 on the host: We map host:8080 → container:80. This avoids
+  conflicts with any local web server you might have on port 80. For the
+  demo, you access the Nginx page at http://localhost:8080.
+
+• machine type e2-medium: This is a common, inexpensive GCP machine type
+  (2 vCPU, 4GB RAM) — realistic for a simple web server demo.
+
+• Zone us-central1-a: A commonly used GCP zone in the US Central region.
+  No functional reason for this choice — just a realistic-sounding default.
+
+================================================================================
+END OF PHASE 0
+================================================================================
