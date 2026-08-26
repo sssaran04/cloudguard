@@ -657,3 +657,103 @@ PR: phase-3-nginx-logs → main
 ================================================================================
 END OF PHASE 3
 ================================================================================
+
+
+================================================================================
+PHASE 4 — SSH AUTHENTICATION FAILURES CHECK
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 4 adds the fourth health check: detecting SSH brute force attacks via log parsing.
+
+New modules created:
+
+1. checks/ssh_auth_check.py — The Log-based health check:
+   - Queries the sim logging client for recent SSH auth logs (auth.log)
+   - Uses regex to extract failed login attempts, usernames, and attacking IPs
+   - Counts total failures and distinct IPs
+   - Returns the standard base.py result dict
+
+2. rca/ssh_auth_rca.py — Root Cause Analysis for SSH errors:
+   - Identifies the nature of the attack based on the IP distribution
+   - Distinguishes between Single IP Brute Force and Distributed Botnets
+   - Provides specific remediation steps (like VPC firewall rules)
+
+3. checks/run_ssh_check.py — Standalone runner for the check
+
+4. scripts/generate_ssh_traffic.py — Helper script to generate fake SSH
+   logs in docker/system_logs/auth.log
+
+5. tests/test_ssh_check.py — Tests using a MockLoggingClient
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — Run the check:
+  python checks/run_ssh_check.py
+
+Step 2 — ssh_auth_check.run_check() calls:
+  logging_client.list_entries(log_name="auth")
+  → Hits our SimulatedLoggingClient
+  → Reads the local docker/system_logs/auth.log
+  → Returns a list of Cloud Logging LogEntry-shaped dicts
+
+Step 3 — Log Parsing:
+  Uses regex to find "Failed password" or "Connection closed by authenticating user"
+  Extracts the username and IP address for each failure.
+
+Step 4 — rca_ssh.analyze() runs rule-based analysis:
+  Rule 1: Failures < warning threshold → "normal background noise"
+  Rule 2: >70% of failures from one IP → "Single IP Brute Force"
+  Rule 3: Many IPs causing failures → "Distributed Botnet"
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Generate a single-IP brute force attack:
+  python scripts/generate_ssh_traffic.py --type single-ip
+  python checks/run_ssh_check.py
+
+Generate a distributed botnet attack:
+  python scripts/generate_ssh_traffic.py --type botnet
+  python checks/run_ssh_check.py
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Log-based Metrics & Alerting
+  What it is: Similar to Phase 3, we simulate parsing logs to trigger alerts.
+  In GCP, you could create a log metric for `jsonPayload.message:"Failed password"`.
+
+VPC Firewall Rules
+  What it is: The RCA engine provides the exact `gcloud compute firewall-rules` 
+  command needed to block a single attacking IP at the network level.
+
+Identity-Aware Proxy (IAP)
+  What it is: For distributed attacks, the RCA recommends removing the VM's public
+  IP and using GCP's IAP for SSH access, which is a key GCP security best practice.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 4
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-4-ssh-auth
+
+Commit sequence:
+  1. feat: add checks/ssh_auth_check.py -- Log parsing for SSH failures
+  2. feat: add rca/ssh_auth_rca.py -- RCA rules for brute force detection
+  3. feat: add checks/run_ssh_check.py and traffic generator
+  4. test: add tests for ssh check using MockLoggingClient
+  5. docs: update documentation.txt Phase 4 section
+
+PR: phase-4-ssh-auth → main
+
+================================================================================
+END OF PHASE 4
+================================================================================
