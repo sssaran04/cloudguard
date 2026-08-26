@@ -249,3 +249,197 @@ ASSUMPTION LOG
 ================================================================================
 END OF PHASE 0
 ================================================================================
+
+
+================================================================================
+PHASE 1 — HIGH CPU DETECTION
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 1 adds the first real health check: detecting when CPU usage is too high.
+
+Three new modules were created:
+
+1. checks/base.py — A common result format (like a contract) that every
+   health check returns. Contains make_result() and Status constants.
+
+2. checks/cpu_check.py — The actual CPU health check:
+   - Calls the simulated Cloud Monitoring client to get CPU usage
+   - If above threshold, uses psutil to find the top consuming processes
+   - Returns a standardized result dict
+
+3. rca/cpu_rca.py — Root Cause Analysis for high CPU:
+   - Takes the check result and runs it through rule-based logic
+   - Determines WHY CPU is high (one dominant process vs many processes)
+   - Produces plain-English diagnosis and ordered action steps
+
+4. checks/run_cpu_check.py — Standalone runner with colored terminal output
+
+5. tests/test_cpu_check.py — 24 tests covering the check and RCA logic
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — Run the check:
+  python checks/run_cpu_check.py
+
+Step 2 — cpu_check.run_check() calls:
+  monitoring_client.get_cpu_usage()
+  → This hits our SimulatedMonitoringClient (from gcp_sim/)
+  → Which reads real CPU from psutil.cpu_percent()
+  → Returns a Cloud Monitoring TimeSeries-shaped dict
+
+Step 3 — If CPU > threshold:
+  get_top_cpu_processes() is called
+  → Uses psutil.process_iter() to walk all running processes
+  → Sorts by CPU%, takes the top 5
+  → This is the same as running: ps aux --sort=-%cpu | head -5
+
+Step 4 — make_result() packages everything:
+  → status: OK / WARNING / CRITICAL
+  → value: the CPU % number
+  → diagnosis: plain-English description of the problem
+  → recommendation: what to do
+  → details.top_processes: the process list
+
+Step 5 — rca_cpu.analyze() runs rule-based analysis:
+  Rule 1: CPU is OK → "no issue"
+  Rule 2: One process > 60% CPU → "single dominant process" (runaway)
+  Rule 3: CPU high, load spread out → "many processes competing" (overload)
+  Rule 4: WARNING state → "watch and wait"
+  → First matching rule wins (like a GCP AlertPolicy condition priority)
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Normal state (should show OK):
+  python checks/run_cpu_check.py
+
+Force it to trigger WARNING/CRITICAL (lower the threshold to match your CPU):
+  python checks/run_cpu_check.py --threshold-warning 5 --threshold-critical 10
+
+This is the equivalent of temporarily tightening a Cloud Monitoring
+AlertPolicy threshold during a demo.
+
+──────────────────────────────────────────────────────────────────────────────
+THE COMMON RESULT FORMAT (checks/base.py) — INTERVIEW KEY POINT
+──────────────────────────────────────────────────────────────────────────────
+
+Every health check in this project returns a dict with exactly these keys:
+
+  check_name     → "High CPU Detection"
+  status         → "OK" | "WARNING" | "CRITICAL" | "ERROR" | "UNKNOWN"
+  value          → The measured number (e.g., 94.2)
+  unit           → "percent", "GB", "port", etc.
+  diagnosis      → Plain-English description of what was found
+  recommendation → What to do about it (empty string if OK)
+  details        → Extra data (e.g., list of top processes)
+  metric_type    → GCP metric name (e.g., compute.googleapis.com/instance/cpu/utilization)
+  timestamp      → ISO 8601 UTC timestamp
+  passed         → True if status == OK
+
+WHY THIS MATTERS:
+  The dashboard (Phase 7) and report generator (Phase 8) can render
+  ANY check result with the same template. They never need to know
+  which check ran. This is the same principle as GCP's AlertPolicy:
+  one schema for all alert types.
+
+──────────────────────────────────────────────────────────────────────────────
+TOOLS & TECHNOLOGIES USED IN PHASE 1
+──────────────────────────────────────────────────────────────────────────────
+
+psutil.cpu_percent()
+  → Reads real CPU usage from the OS. On a real GCP VM with the Ops Agent
+    installed, this same number would be shipped to Cloud Monitoring under
+    the metric: compute.googleapis.com/instance/cpu/utilization
+
+psutil.process_iter()
+  → Walks all running processes and returns their CPU/memory stats.
+    Real GCP equivalent: SSH into the VM and run 'ps aux --sort=-%cpu'
+    OR query agent.googleapis.com/processes/count_by_state in Cloud Monitoring
+
+Rule-based RCA engine
+  → A list of rule functions evaluated in priority order.
+    First matching rule wins. This is a simplified version of what
+    GCP's Cloud Functions-based runbooks do: trigger → evaluate conditions
+    → execute remediation steps.
+
+MockMonitoringClient (in tests)
+  → A fake monitoring client that returns a fixed CPU value.
+    This makes tests deterministic — they don't depend on what your
+    laptop's CPU is actually doing right now. Same pattern as mocking
+    HTTP clients in real production test suites.
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Cloud Monitoring — AlertPolicy
+  What it is: You define a condition (e.g., "if CPU > 90% for 5 minutes")
+  and an action (e.g., "email me" or "call this URL"). Our check_result
+  status field mirrors this: OK means the policy wouldn't fire, CRITICAL
+  means it would.
+
+Cloud Monitoring — Metric: compute.googleapis.com/instance/cpu/utilization
+  What it is: The specific metric ID GCP uses to track CPU usage on VMs.
+  We use the same string in our metric_type field so the code looks
+  authentic, even though we read the value from psutil.
+
+Ops Agent (GCP's monitoring agent)
+  What it is: A small process that runs inside a GCP VM and forwards
+  system metrics (CPU, memory, disk) and log files to Cloud Monitoring
+  and Cloud Logging. psutil + our gcp_sim clients are the local
+  equivalent of the Ops Agent.
+
+Root Cause Analysis Runbook
+  What it is: In GCP incidents, a runbook is a documented set of steps
+  to diagnose and fix a specific type of incident. Our rca/cpu_rca.py
+  is a code-based runbook for high CPU incidents.
+
+──────────────────────────────────────────────────────────────────────────────
+SAMPLE OUTPUT (what you see when you run it)
+──────────────────────────────────────────────────────────────────────────────
+
+Normal state:
+  ════════════════════════════════════════════════════════
+    CLOUDGUARD — HIGH CPU DETECTION
+  ════════════════════════════════════════════════════════
+  Status:    ✓ OK
+  CPU Usage: 14.8%
+  GCP Metric: compute.googleapis.com/instance/cpu/utilization
+  DIAGNOSIS: CPU usage is normal at 14.8%. No action required.
+  ROOT CAUSE: CPU usage is within normal operating range. No issue detected.
+
+Triggered state (with --threshold-critical 10):
+  Status:    ✗ CRITICAL
+  CPU Usage: 14.8%
+  TOP PROCESSES TABLE (pid, name, cpu%, mem%)
+  ROOT CAUSE: distributed load or dominant process identified
+  ACTION STEPS: ordered list of remediation steps
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 1
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-1-high-cpu
+
+Commit sequence:
+  1. feat: add checks/base.py -- common result format for all health checks
+  2. feat: add checks/cpu_check.py -- High CPU Detection health check
+  3. feat: add rca/cpu_rca.py -- rule-based root cause analysis for high CPU
+  4. feat: add checks/run_cpu_check.py -- standalone runner with colored output
+  5. fix: update test_rca_warning_status to handle multiple valid RCA rules
+  6. test: add 24 tests for cpu_check and cpu_rca (all passing)
+  7. docs: update documentation.txt Phase 1 section
+
+PR: phase-1-high-cpu → main
+Review: confirm check runs, thresholds work, tests pass
+
+================================================================================
+END OF PHASE 1
+================================================================================
