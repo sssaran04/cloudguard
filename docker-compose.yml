@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# docker-compose.yml — CloudGuard VM Orchestration
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# PURPOSE:
+#   Defines and runs the "cloudguard-vm" container — our simulated
+#   GCP Compute Engine instance running Ubuntu + Nginx.
+#
+# USAGE:
+#   Start:   docker compose up -d
+#   Stop:    docker compose down
+#   Logs:    docker compose logs -f cloudguard-vm
+#   Shell:   docker compose exec cloudguard-vm bash
+#
+# REAL GCP EQUIVALENT:
+#   In production, this "VM" would be a GCP Compute Engine instance.
+#   You'd manage it with:
+#     gcloud compute instances start web-server-01 --zone=us-central1-a
+#     gcloud compute instances stop  web-server-01 --zone=us-central1-a
+#     gcloud compute ssh             web-server-01 --zone=us-central1-a
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  cloudguard-vm:
+    # Build the image from our Dockerfile in the docker/ directory
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+
+    # Container name — used by health checks to target this specific "VM"
+    container_name: cloudguard-vm
+
+    # Port mapping: localhost:8080 → container:80
+    # We use 8080 on the host to avoid conflicts with any local web server.
+    # In GCP, port 80 would be directly accessible (controlled by firewall rules).
+    ports:
+      - "8080:80"
+
+    # Volume mounts:
+    # 1. nginx_logs: exposes container log files to the host so the
+    #    SimulatedLoggingClient can read them without needing docker exec.
+    #    In real GCP, the Ops Agent inside the VM would ship these to Cloud Logging.
+    volumes:
+      - ./docker/nginx_logs:/var/log/nginx
+
+    # Restart policy: restart unless explicitly stopped.
+    # Simulates a managed GCP VM that auto-recovers after reboots.
+    restart: unless-stopped
+
+    # Health check: Docker will check if Nginx is serving /health every 30s.
+    # Real GCP equivalent: Cloud Load Balancer health check probe.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # Resource limits — loosely matching an e2-medium GCP machine type
+    # e2-medium: 2 vCPU, 4 GB RAM
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M   # Keep it light for laptop demo use

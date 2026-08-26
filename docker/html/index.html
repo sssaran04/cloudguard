@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>web-server-01 — CloudGuard Demo VM</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0d1117;
+            color: #c9d1d9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            border: 1px solid #30363d;
+            padding: 40px 60px;
+            border-radius: 8px;
+            background: #161b22;
+        }
+        .status { color: #3fb950; font-size: 1.4em; margin-bottom: 10px; }
+        .vm-name { color: #58a6ff; font-size: 1.1em; }
+        .meta { color: #8b949e; font-size: 0.85em; margin-top: 20px; }
+        .badge {
+            display: inline-block;
+            background: #1f6feb;
+            color: white;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            margin: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="status">● NGINX RUNNING</div>
+        <h1 class="vm-name">web-server-01</h1>
+        <p>GCP Compute Engine VM (Simulated)</p>
+        <div>
+            <span class="badge">Zone: us-central1-a</span>
+            <span class="badge">Type: e2-medium</span>
+            <span class="badge">OS: Ubuntu 22.04</span>
+        </div>
+        <div class="meta">
+            CloudGuard Demo VM &mdash; HTTP on Port 80 &mdash; Status: HEALTHY
+        </div>
+    </div>
+</body>
+</html>
