@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudGuard — Infrastructure Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts for a modern, sleek look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header class="glass-panel">
+            <div class="header-left">
+                <div class="logo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                    </svg>
+                    <h1>CloudGuard</h1>
+                </div>
+                <p class="subtitle">GCP Infrastructure Health Assistant</p>
+            </div>
+            <div class="header-right">
+                <button id="run-btn" class="primary-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    Run Diagnostics
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Summary Overview -->
+            <section class="overview glass-panel fade-in">
+                <div class="overview-stats">
+                    <div class="stat-card">
+                        <h3 class="stat-label">System Health</h3>
+                        <div class="stat-value" id="overall-health">--%</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3 class="stat-label">Active Incidents</h3>
+                        <div class="stat-value text-danger" id="active-incidents">-</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3 class="stat-label">Checks Passed</h3>
+                        <div class="stat-value text-success" id="passed-checks">-</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Grid -->
+            <section class="results-section">
+                <div class="section-header">
+                    <h2>Diagnostic Results</h2>
+                    <span id="timestamp" class="timestamp">Awaiting run...</span>
+                </div>
+                
+                <div id="results-grid" class="results-grid">
+                    <!-- Cards will be dynamically inserted here by JS -->
+                    <div class="empty-state">
+                        <p>Click "Run Diagnostics" to scan the environment.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+    </div>
+
+    <!-- Template for a result card (hidden) -->
+    <template id="card-template">
+        <div class="result-card glass-panel fade-in">
+            <div class="card-header">
+                <h3 class="check-name">Check Name</h3>
+                <span class="status-badge">OK</span>
+            </div>
+            <div class="card-body">
+                <div class="metric-row">
+                    <span class="metric-label">Value:</span>
+                    <span class="metric-value">--</span>
+                </div>
+                <div class="diagnosis-box">
+                    <h4>Diagnosis</h4>
+                    <p class="diagnosis-text">Diagnosis goes here...</p>
+                </div>
+                <div class="rca-box">
+                    <h4>Root Cause Analysis</h4>
+                    <p class="rca-text">RCA goes here...</p>
+                    <div class="rca-actions">
+                        <h5>Recommended Actions:</h5>
+                        <ul class="action-list"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script src="script.js"></script>
+</body>
+</html>
