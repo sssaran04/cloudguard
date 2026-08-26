@@ -443,3 +443,113 @@ Review: confirm check runs, thresholds work, tests pass
 ================================================================================
 END OF PHASE 1
 ================================================================================
+
+
+================================================================================
+PHASE 2 — DISK NEARLY FULL
+================================================================================
+
+──────────────────────────────────────────────────────────────────────────────
+WHAT WAS BUILT
+──────────────────────────────────────────────────────────────────────────────
+
+Phase 2 adds the second health check: detecting when the VM's disk is almost full.
+
+Three new modules were created/updated:
+
+1. checks/disk_check.py — The Disk health check:
+   - Queries the sim monitoring client for disk usage %
+   - If above threshold, walks the filesystem using os.walk to find the
+     largest files and directories
+   - Categorizes them by extension (logs, temp, archive, database, etc.)
+   - Returns the standard base.py result dict
+
+2. rca/disk_rca.py — Root Cause Analysis for full disk:
+   - Evaluates the top large items to determine the primary cause
+   - Categories include: Log Accumulation, Temp File Buildup, Archive Bloat,
+     and General Disk Full
+   - Provides plain-English recommendations and GCP-specific runbook commands
+
+3. checks/run_disk_check.py — Standalone runner for the disk check
+   - Includes a --path argument to scan specific directories for demos
+
+4. tests/test_disk_check.py — 34 tests covering the check and RCA logic
+   - Uses MockMonitoringClient and pytest tmp_path fixtures
+
+──────────────────────────────────────────────────────────────────────────────
+HOW IT WORKS — THE FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+Step 1 — Run the check:
+  python checks/run_disk_check.py
+
+Step 2 — disk_check.run_check() calls:
+  monitoring_client.get_disk_usage()
+  → Hits our SimulatedMonitoringClient
+  → Reads real disk usage from psutil.disk_usage()
+  → Returns a Cloud Monitoring TimeSeries-shaped dict
+
+Step 3 — If Disk % > threshold:
+  get_top_large_items() is called
+  → Uses os.walk() to traverse the directory tree
+  → Calculates file and subdirectory sizes
+  → Sorts by size and returns the top items
+  → This is the same as running: du -ah / | sort -rh | head -20
+
+Step 4 — rca_disk.analyze() runs rule-based analysis:
+  Rule 1: Disk is OK → "no issue"
+  Rule 2: Large log files found → "log accumulation" (suggest logrotate)
+  Rule 3: Temp/cache files found → "temp file buildup" (suggest cleaning /tmp)
+  Rule 4: Archive/DB dumps found → "archive bloat" (suggest Cloud Storage)
+  Rule 5: No dominant category → "general disk full" (suggest resizing disk)
+
+──────────────────────────────────────────────────────────────────────────────
+HOW TO DEMO IT
+──────────────────────────────────────────────────────────────────────────────
+
+Normal state (should show OK):
+  python checks/run_disk_check.py
+
+Force it to trigger WARNING/CRITICAL by lowering the threshold:
+  python checks/run_disk_check.py --threshold-critical 50
+
+Scan a specific folder (e.g., your Downloads folder) to show it finding big files:
+  python checks/run_disk_check.py --path "C:\Users\YourUser\Downloads" --threshold-critical 1
+
+──────────────────────────────────────────────────────────────────────────────
+GCP CONCEPTS DEMONSTRATED
+──────────────────────────────────────────────────────────────────────────────
+
+Cloud Monitoring — Metric: agent.googleapis.com/disk/percent_used
+  What it is: The metric reported by the Ops Agent for disk space.
+  We mimic this metric structure so it looks authentic.
+
+Cloud Storage for Backups
+  What it is: The RCA engine recommends moving large archives to Cloud Storage
+  instead of keeping them on the VM boot disk, which is a key GCP best practice.
+
+Persistent Disk Resizing
+  What it is: GCP allows you to resize persistent disks on the fly without
+  downtime. The general disk full rule provides the exact gcloud commands
+  to do this: gcloud compute disks resize ... followed by resize2fs.
+
+──────────────────────────────────────────────────────────────────────────────
+GIT WORKFLOW FOR PHASE 2
+──────────────────────────────────────────────────────────────────────────────
+
+Branch: phase-2-disk-check
+
+Commit sequence:
+  1. feat: add checks/disk_check.py -- Disk Nearly Full health check
+  2. feat: add rca/disk_rca.py -- rule-based root cause analysis for full disk
+  3. feat: add checks/run_disk_check.py -- standalone runner for disk check
+  4. fix: resolve sys.path for checks/run_disk_check.py
+  5. test: add 34 tests for disk_check and disk_rca (all passing)
+  6. docs: update documentation.txt Phase 2 section
+
+PR: phase-2-disk-check → main
+Review: confirm check runs, thresholds work, tests pass
+
+================================================================================
+END OF PHASE 2
+================================================================================
