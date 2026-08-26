@@ -122,11 +122,17 @@ class SimulatedLoggingClient:
         elif log_name == "nginx_error":
             log_path = self._resolve_log_path(DEFAULT_NGINX_ERROR_LOG, FALLBACK_ERROR_LOG)
             severity = "ERROR"
+        elif log_name == "auth":
+            log_path = self._resolve_log_path(
+                "/var/log/auth.log",
+                os.path.join(os.path.dirname(__file__), "..", "docker", "system_logs", "auth.log")
+            )
+            severity = "DEFAULT"
         else:
-            # Generic: try to find a log file with that name in the docker/nginx_logs dir
+            # Generic: try to find a log file with that name in the docker/system_logs dir
             log_path = self._resolve_log_path(
                 f"/var/log/{log_name}.log",
-                os.path.join(os.path.dirname(__file__), "..", "docker", "nginx_logs", f"{log_name}.log")
+                os.path.join(os.path.dirname(__file__), "..", "docker", "system_logs", f"{log_name}.log")
             )
             severity = "DEFAULT"
 
